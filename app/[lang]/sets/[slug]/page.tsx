@@ -1,8 +1,7 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { HorizontalGallery } from '@/components/HorizontalGallery'
-import { SetBlock } from '@/components/SetBlock'
+import { SetGallery } from '@/components/SetGallery'
+import { SetTile } from '@/components/SetTile'
 import { details, t, type Lang } from '@/lib/i18n'
 import { sets } from '@/lib/sets'
 
@@ -37,17 +36,19 @@ export default async function SetPage({ params }: Params) {
   return (
     <>
       <main id="main">
-        <section className="set-intro">
-          <h1 className="display-l">{set.artist}</h1>
-          <p className="intro-meta">
-            <Link href={`/${lang}/work`} className="back">← {tr.allSets}</Link>
-            {details(set).map((d) => <span key={d}>{d}</span>)}
-          </p>
-        </section>
-        <HorizontalGallery photos={photos} alt={alt} title={set.artist} labels={{ prev: tr.prev, next: tr.next, close: tr.close }} />
+        <SetGallery
+          photos={photos}
+          alt={alt}
+          title={set.artist}
+          details={details(set)}
+          back={{ href: `/${lang}/work`, label: tr.allSets }}
+          labels={{ prev: tr.prev, next: tr.next, close: tr.close }}
+        />
         {next !== set && (
-          <section className="sets sets-next">
-            <SetBlock set={next} lang={lang} label={`${tr.nextSet} →`} />
+          <section className="sets-next" aria-label={tr.nextSet}>
+            <ul className="tiles">
+              <SetTile set={next} href={`/${lang}/sets/${next.slug}`} label={`${tr.nextSet} →`} alt={tr.liveAt(next.artist, next.venue)} />
+            </ul>
           </section>
         )}
       </main>

@@ -1,9 +1,9 @@
 import type { Photo as P } from '@/lib/sets'
 
-// How wide a set page's main photo shows; also what its photos are fetched ahead at (WarmUp).
+// How wide a set page's main photo shows at most; also what its photos are fetched ahead at (WarmUp).
 // Size hints matter most on phones: 3 device pixels per CSS pixel turns an overstated width into
 // the next file up (800 -> 1600 -> 2400px is ~19 -> 74 -> 192 KB).
-export const GALLERY_SIZES = '(min-width: 768px) 58vw, 76vw'
+export const GALLERY_SIZES = '(min-width: 768px) 56vw, 92vw'
 
 export const srcSet = (p: P, ext: string) => p.widths.map((w) => `/photos/${p.id}/${w}.${ext} ${w}w`).join(', ')
 

@@ -9,9 +9,11 @@
     "prebuild": "npm run sync",
     "build": "next build",
     "start": "next start",
-    "test": "node --test scripts/*.test.mjs"
+    "test": "node --test scripts/*.test.mjs",
+    "deploy": "vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "next": "^16.3.6",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

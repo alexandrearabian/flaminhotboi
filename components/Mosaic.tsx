@@ -8,7 +8,7 @@ import type { Photo as P } from '@/lib/sets'
 type Phase = 'pending' | 'intro' | 'settling' | 'done'
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const T = (dx: number, dy: number, s: number) => `translate(${dx}px, ${dy}px) scale(${s})`
-// Scattered like prints tossed on a table: fixed per index so it's the same on every visit.
+// Scattered like prints tossed on a table: fixed per index (the photos themselves are shuffled).
 const scatter = (i: number) => ({ '--r': `${((i * 37) % 11) - 5}deg`, '--x': `${((i * 53) % 13) - 6}vw`, '--y': `${((i * 29) % 9) - 4}vh` })
 
 const PHONE = '(max-width: 767px)' // phones get four shorter rows instead of three
@@ -18,11 +18,18 @@ const PHONE = '(max-width: 767px)' // phones get four shorter rows instead of th
 const COPIES = 2
 const SPEEDS = [26, 21, 31, 24] // px per second, per row: never quite in step, so their gaps never line up for long
 const DEALT = 14 // prints flicked onto the screen in the intro
+// Fisher-Yates: a new order every time the mosaic mounts.
+const shuffle = <X,>(a: X[]) => {
+  const b = [...a]
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]]
+  }
+  return b
+}
 
-// Once per page load: coming back from another page skips the intro...
+// Once per page load: coming back from another page skips the intro.
 let introPlayed = false
-// ...and each row picks up where it was (offset into its middle copy, in px).
-let saved: number[] | null = null
 
 // Width of one copy of a row: from the first photo of one copy to the first of the next (so it
 // includes the gap between copies, which scrollWidth / 3 would get wrong by a third of a gap).
@@ -31,17 +38,21 @@ const period = (row: HTMLElement) => {
   return f[f.length / COPIES].offsetLeft - f[0].offsetLeft
 }
 
+// A fresh random order on every visit, hero included. The server renders the folder's order (it
+// can't shuffle per visit: the page is static); it's reshuffled before anything shows.
 // Opening sequence, on every page load: every main photo is dealt onto the screen like a stack
 // of prints, fast; the last one lands, fills the room, then settles into the top row while the
 // rows slide in. Rows then drift on their own in alternating directions, forever (visitors can't
 // scroll them); tap a photo to open it, and it grows out of its tile and shrinks back into it.
-export function Mosaic({ photos, title, alt, label, labels }: {
+export function Mosaic({ photos: initial, title, alt, label, labels }: {
   photos: P[]
   title: string
   alt: string
   label: string
   labels: Labels
 }) {
+  const [photos, setPhotos] = useState(initial)
+  useLayoutEffect(() => setPhotos(shuffle(initial)), [initial])
   const [phase, setPhase] = useState<Phase>('pending')
   const [dealing, setDealing] = useState(false) // the intro's overlay; outlives 'settling' by a beat
   const [open, setOpen] = useState<number | null>(null)
@@ -90,15 +101,12 @@ export function Mosaic({ photos, title, alt, label, labels }: {
     if (track) track.style.transform = `translate3d(${-pos.current[k]}px, 0, 0)`
   }
 
-  // Before paint: put each row where it was left, or (first time) the hero in the middle of the top row.
+  // Before paint: the hero in the middle of the top row.
   useLayoutEffect(() => {
     rowRefs.current.forEach((el, k) => {
       if (!el) return
       const W = period(el)
-      // Restored positions land in the same range the drift keeps to (copies look identical, but
-      // the intro's hero has to find its tile on screen, not a whole copy away).
-      if (saved?.length === n) pos.current[k] = W + saved[k] > W * 1.5 ? saved[k] : W + saved[k]
-      else if (k === 0) {
+      if (k === 0) {
         const h = el.querySelectorAll<HTMLElement>('[data-hero]')[1] // the middle copy's
         pos.current[k] = h.offsetLeft + h.offsetWidth / 2 - el.clientWidth / 2
       } else {
@@ -108,16 +116,16 @@ export function Mosaic({ photos, title, alt, label, labels }: {
       }
       place(k)
     })
-  }, [n])
+  }, [n, photos])
 
-  // Decide once whether to play the intro, but only once a phone has switched to its four rows:
-  // measuring the hero's tile before that would aim the landing at the three-row size.
+  // Decide once whether to play the intro, but only once a phone has switched to its four rows and
+  // the photos are shuffled: measuring the hero's tile before that would aim the landing wrong.
   useEffect(() => {
-    if (phase !== 'pending' || (matchMedia(PHONE).matches ? 4 : 3) !== n) return
+    if (phase !== 'pending' || photos === initial || (matchMedia(PHONE).matches ? 4 : 3) !== n) return
     if (introPlayed || scrollY > innerHeight / 2 || photos.length < 2) return setPhase('done')
     setDealing(true)
     setPhase('intro')
-  }, [photos.length, n, phase])
+  }, [photos, initial, n, phase])
   useEffect(() => { if (phase === 'done') introPlayed = true }, [phase])
 
   // The choreography. Any wheel, touch, key or click skips straight to the rows.
@@ -235,13 +243,6 @@ export function Mosaic({ photos, title, alt, label, labels }: {
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
   }, [phase, dealing, n])
-
-  // Remember where each row was, for coming back to this page (widths measured now: by the time
-  // this cleanup runs the rows are already off the page).
-  useEffect(() => {
-    const widths = (rowRefs.current.filter(Boolean) as HTMLDivElement[]).map(period)
-    return () => { saved = widths.map((W, k) => (((pos.current[k] - W) % W) + W) % W) }
-  }, [n])
 
   // The photo passing the middle of the middle row tints the room. Set up on mount, so its first
   // recolor (which restyles the page) isn't at the same moment the drift starts.

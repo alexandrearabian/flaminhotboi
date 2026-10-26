@@ -40,7 +40,7 @@ html { -webkit-tap-highlight-color: transparent; } /* no grey flash on tap */
    data-tab); browsers would otherwise also draw one after a click followed by an arrow key. */
 :focus-visible { outline: none; }
 html[data-tab] :focus-visible { outline: 1px solid var(--accent); outline-offset: 4px; }
-.mrow, .hgal-track, .crate-stage, .lightbox { -webkit-user-select: none; user-select: none; } /* a double click doesn't select photos */
+.mrow, .setv-main, .setv-strip, .crate-stage, .lightbox { -webkit-user-select: none; user-select: none; } /* a double click doesn't select photos */
 ::selection { background: var(--gel); color: #fff; }
 h1, h2, h3, p, figure { margin: 0; font-weight: 400; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -64,7 +64,7 @@ body::after {
 .skip:focus { left: var(--gutter); top: 0.5rem; z-index: 40; background: var(--bg); padding: 0.5rem 1rem; }
 
 /* ---------- type ---------- */
-.display-xl, .display-l, .set-name {
+.display-xl, .display-l, .tile-name {
   font-family: var(--font-display), Palatino, serif;
   line-height: 0.86;
   text-transform: uppercase;
@@ -156,8 +156,8 @@ body::after {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
   transition: background 0.4s var(--ease);
 }
-.cta:hover, .set-link:hover .cta { background-color: color-mix(in oklab, var(--gel) 42%, rgb(16 14 14 / 0.38)); box-shadow: 0 14px 44px -12px color-mix(in oklab, var(--gel) 75%, transparent), 0 2px 6px -2px rgb(0 0 0 / 0.4); }
-.cta:hover .cta-icon, .set-link:hover .cta-icon { background: rgb(255 255 255 / 0.22); }
+.cta:hover { background-color: color-mix(in oklab, var(--gel) 42%, rgb(16 14 14 / 0.38)); box-shadow: 0 14px 44px -12px color-mix(in oklab, var(--gel) 75%, transparent), 0 2px 6px -2px rgb(0 0 0 / 0.4); }
+.cta:hover .cta-icon { background: rgb(255 255 255 / 0.22); }
 .cta:active { transform: scale(0.98); }
 .cta-lg { padding: 0.55rem 0.55rem 0.55rem 1.75rem; font-size: 0.875rem; }
 .cta-lg .cta-icon { width: 2.75rem; height: 2.75rem; }
@@ -229,69 +229,75 @@ body::after {
 .deal.is-landing .deal-flash { animation: flash 0.9s var(--ease-soft); }
 @keyframes flash { 25% { opacity: 0.22; } }
 
-/* ---------- sets: one per screen, cover on a fanned stack ---------- */
+/* ---------- work: a grid of tiles, each a cover beside its name (components/SetTile.tsx) ----------
+   The name hugs its own photo (left-aligned, bottom edges level); the tiles sit well apart so a
+   name never reads as belonging to the photo after it. */
+.sets, .sets-next { container-type: inline-size; } /* lets .tiles size its gaps by its photos */
 .sets { padding: var(--drop) var(--gutter) 0; }
 .sets-title { margin-bottom: clamp(1rem, 4vh, 3rem); }
-.set-block { padding-block: clamp(2.5rem, 8vh, 5.5rem); }
-.set-link {
+.tiles {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem);
-  align-items: end;
-  gap: clamp(2rem, 5vw, 4.5rem);
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  gap: clamp(1.5rem, 3vw, 3rem) clamp(1.25rem, 2.5vw, 2.5rem);
+  list-style: none;
 }
-.is-flip .set-link { grid-template-columns: minmax(15rem, 22rem) minmax(0, 1fr); }
-.is-flip .stack { order: 2; }
-.stack {
-  position: relative;
-  isolation: isolate;
-  justify-self: center;
-  width: min(calc(min(56svh, 34rem) * var(--ar)), 100%);
-}
-.stack-cover {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  box-shadow: 0 60px 120px -50px rgb(0 0 0 / 0.95);
-  transition: translate 0.6s var(--ease);
-}
-.stack-peek {
-  --tx: 9%; --ty: -3%; --rot: 4deg;
+.tile-link { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(0.75rem, 1.2vw, 1.25rem); }
+.tile-photo { position: relative; isolation: isolate; aspect-ratio: 1; }
+.tile-photo .photo { position: relative; z-index: 1; width: 100%; height: 100%; background-size: cover; }
+/* Two more photos from the set, hidden behind the cover; on hover they peek out from its left
+   side, each a little smaller and tilted down, away from the number and name on the right. They
+   stay within the cover's top and bottom edges.
+   Touch screens can't hover, so they never get them (display: none also skips the download). */
+.tile-peek {
+  display: none;
   position: absolute;
-  z-index: 0;
-  top: 50%;
-  left: 50%;
-  height: 86%;
-  width: auto;
-  max-width: 96%;
+  inset: 0;
+  z-index: calc(0 - var(--k));
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  translate: calc(-50% + var(--tx)) calc(-50% + var(--ty));
-  rotate: var(--rot);
-  box-shadow: 0 30px 70px -30px rgb(0 0 0 / 0.9);
-  transition: translate 0.9s var(--ease), rotate 0.9s var(--ease);
+  opacity: 0;
+  box-shadow: 0 12px 24px -12px rgb(0 0 0 / 0.9);
+  transition: opacity 0.3s var(--ease), translate 0.6s var(--ease), rotate 0.6s var(--ease), scale 0.6s var(--ease);
 }
-.stack-peek:nth-child(2) { --tx: 16%; --ty: 2%; --rot: 7deg; }
-.stack-peek:nth-child(3) { --tx: -8%; --ty: 4%; --rot: -4deg; }
-.is-flip .stack-peek:nth-child(1) { --tx: -9%; --rot: -4deg; }
-.is-flip .stack-peek:nth-child(2) { --tx: -16%; --rot: -7deg; }
-.is-flip .stack-peek:nth-child(3) { --tx: 8%; --rot: 4deg; }
-
-.set-info { display: grid; justify-items: start; gap: 0.85rem; padding-bottom: 0.5rem; }
-/* Number and name on one line, their text starting where the button's label does (the pill's
-   inner padding), and the name in the title face but not capitals, so it reads as an item under
-   the big WORK heading rather than a second heading. */
-.set-title, .set-details { padding-left: 1.4rem; }
-.set-title { display: flex; align-items: baseline; gap: 0.9rem; }
-.set-label { font-size: 0.8125rem; letter-spacing: 0.1em; color: var(--accent); font-variant-numeric: tabular-nums; }
-.set-name { font-size: clamp(1.9rem, 3vw, 3rem); line-height: 1; text-transform: none; letter-spacing: 0.01em; transition: color 0.6s var(--ease); }
-.set-link:hover .set-name { color: var(--accent); }
-.set-details { font-size: 0.8125rem; color: var(--dim); white-space: pre-wrap; }
-.set-info .cta { margin-top: 0.5rem; }
-.sets-next { padding-top: 0; }
+@media (hover: hover) {
+  .tile-peek { display: block; }
+  .tile-link:hover .tile-peek {
+    opacity: 1;
+    translate: calc((var(--k) + 1) * -12%) calc((var(--k) + 1) * 0.8%);
+    rotate: calc((var(--k) + 1) * -4deg);
+    scale: calc(1 - (var(--k) + 1) * 0.08);
+    transition-delay: calc(var(--k) * 60ms);
+  }
+}
+.tile-photo .photo img { object-fit: cover; }
+/* Number then name, on the name's last line, level with the photo's bottom edge. */
+.tile-text { position: relative; z-index: 1; display: flex; align-items: flex-end; align-items: last baseline; gap: 0.6rem; padding-top: 2rem; }
+.tile-name { font-size: clamp(1.35rem, 1.9vw, 1.9rem); line-height: 0.95; transition: color 0.5s var(--ease); }
+.tile-label { flex: none; font-size: 0.6875rem; letter-spacing: 0.1em; color: var(--dim); font-variant-numeric: tabular-nums; }
+.tile-link:active .tile-name { color: var(--accent); }
+@media (hover: hover) { .tile-link:hover .tile-name { color: var(--accent); } }
+@media (min-width: 768px) { .tiles { --cols: 2; } }
+@media (min-width: 1280px) { .tiles { --cols: 3; } }
+.sets-next { padding: clamp(4rem, 12vh, 7rem) var(--gutter) 0; }
+.sets-next .tiles { --cols: 1; max-width: 34rem; --w: calc(min(100cqi, 34rem) / 2); }
+/* The peeks must never cover anything: they reach up to 22% of a photo's width past its left
+   edge, plus 12px of shadow. Make the column gap at least that, and if the page gutter is
+   narrower, pad the first column by the difference. --w: a photo's width at most (half a tile). */
+@media (hover: hover) and (min-width: 768px) {
+  .tiles {
+    --w: calc(100cqi / var(--cols) / 2);
+    --reach: calc(var(--w) * 0.22 + 0.75rem);
+    column-gap: max(clamp(1.25rem, 2.5vw, 2.5rem), var(--reach));
+    padding-left: max(0px, var(--reach) - var(--gutter));
+  }
+}
 .empty { color: var(--dim); max-width: 42ch; padding-bottom: 20vh; }
 
-.back { color: var(--accent); transition: color 0.4s var(--ease); }
+.back { color: var(--accent); font-size: 0.8125rem; transition: color 0.4s var(--ease); }
 .back:hover { color: var(--ink); }
-
 /* ---------- about: name across the top, then the bio beside the photo ---------- */
 .about {
   display: grid;
@@ -310,103 +316,50 @@ body::after {
   box-shadow: 0 60px 120px -50px rgb(0 0 0 / 0.95);
 }
 
-/* ---------- set page intro ---------- */
-.set-intro {
-  padding: var(--drop) var(--gutter) clamp(0.5rem, 2vh, 1.5rem);
-  max-width: 100%;
+/* ---------- set page: the name beside one large photo, every photo small and numbered below
+   (components/SetGallery.tsx). Sized so the name, the photo and the strip fit one screen. ---------- */
+.setv {
+  --mh: clamp(18rem, calc(100svh - var(--drop) - 13rem), 52rem); /* the big photo's tallest */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: clamp(1.5rem, 3vw, 2.5rem) clamp(1.5rem, 4vw, 4rem);
+  padding: var(--drop) var(--gutter) 0;
 }
-.set-intro h1 {
-  margin-bottom: 1rem;
+/* Back link at the top, the name at the bottom, level with the photo's lower edge. */
+.setv-head { display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; }
+.setv-head .back { align-self: flex-start; }
+.setv-count { margin-bottom: 0.9rem; font-size: 0.8125rem; letter-spacing: 0.1em; color: var(--dim); font-variant-numeric: tabular-nums; }
+.setv-name { font-size: clamp(3rem, 6.5vw, 7.5rem); }
+.setv-details { margin-top: 1.1rem; font-size: 0.8125rem; color: var(--dim); white-space: pre-wrap; }
+.setv-main {
+  justify-self: end;
+  align-self: end;
+  width: min(100%, calc(var(--mh) * var(--ar)));
+  cursor: zoom-in;
+  touch-action: pan-y pinch-zoom; /* sideways swipes are ours, to step through the set */
+  animation: page-in 0.35s var(--ease-soft) backwards; /* each new photo fades in */
 }
-.intro-meta {
+.setv-main .photo { box-shadow: 0 50px 100px -45px #000; }
+/* Bleeds to the screen's edges so it reads as scrollable. */
+.setv-strip {
+  grid-column: 1 / -1;
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.75rem;
-  font-size: 0.8125rem;
-  color: var(--dim);
-}
-.intro-meta .back {
-  color: var(--accent);
-  transition: color 0.4s var(--ease);
-}
-.intro-meta .back:hover {
-  color: var(--ink);
-}
-
-/* ---------- horizontal gallery: set page photos ---------- */
-.hgal {
-  --gh: min(56svh, 42rem); /* height of the photo in the middle */
-  --cap: 80vw; /* ...and its widest */
-  padding: 0 0 clamp(2rem, 6vh, 4rem);
-}
-.hgal-track {
-  display: flex;
-  align-items: center;
-  gap: clamp(0.75rem, 2vw, 2rem);
-  padding-block: 1.5rem; /* room for the shadow; the height is the photos' own, no empty bands */
+  gap: 0.5rem;
+  margin: clamp(1rem, 4vh, 3rem) calc(-1 * var(--gutter)) 0; /* breathing room under the big photo */
+  padding: 0 var(--gutter) 0.25rem;
+  list-style: none;
   overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
-  /* First and last photos can reach the middle too. */
-  padding-inline:
-    calc(50vw - min(var(--gh) * var(--ar0), var(--cap)) / 2)
-    calc(50vw - min(var(--gh) * var(--arN), var(--cap)) / 2);
-  cursor: grab;
-  outline-offset: -4px;
 }
-.hgal-track::-webkit-scrollbar { display: none; }
-.hgal-track.is-dragging { cursor: grabbing; scroll-snap-type: none; }
-/* Size follows scroll position directly: each photo grows as it nears the middle and shrinks
-   toward it as it leaves, driven by the scroll itself (no state, no timers, nothing to lag).
-   The slide never transforms, so snapping centers it exactly; only the photo inside scales.
-   Browsers without scroll-driven animations show every photo at full size. */
-.hgal-slide {
-  flex: none;
-  width: min(calc(var(--gh) * var(--ar)), var(--cap));
-  scroll-snap-align: center;
-  view-timeline: --slide inline;
-  cursor: pointer;
-}
-.hgal-slide.is-on { cursor: zoom-in; }
-.hgal-slide .photo { box-shadow: 0 50px 100px -45px #000; }
-@supports (animation-timeline: view()) {
-  .hgal-slide .photo { animation: hgal-focus linear both; animation-timeline: --slide; }
-}
-/* Shrinks toward the middle: scaled from its center, then shifted in by half of what it lost
-   ((1 - 0.55) / 2 = 22.5%). Only scale and translate, so it all stays on the compositor
-   (animating transform-origin would pull every scroll frame back onto the main thread). */
-@keyframes hgal-focus {
-  0%, 36% { scale: 0.55; translate: -22.5% 0; }
-  50% { scale: 1; translate: 0 0; }
-  64%, 100% { scale: 0.55; translate: 22.5% 0; }
-}
-.hgal-controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(1.5rem, 5vw, 3rem);
-  margin-top: 0.5rem;
-}
-.hgal-controls button {
-  display: grid;
-  place-items: center;
-  padding: 0.9rem 0.5rem;
-  color: var(--ink);
-  transition: color 0.3s var(--ease), translate 0.3s var(--ease), opacity 0.3s var(--ease);
-}
-.hgal-controls button:first-child:hover:not(:disabled) { color: var(--accent); translate: -4px 0; }
-.hgal-controls button:last-child:hover:not(:disabled) { color: var(--accent); translate: 4px 0; }
-.hgal-controls button:disabled { opacity: 0.2; cursor: default; }
-.hgal-count {
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--dim);
-  min-width: 4rem;
-  text-align: center;
-}
-
+.setv-strip::-webkit-scrollbar { display: none; }
+.setv-thumb { display: grid; justify-items: start; gap: 0.35rem; }
+.setv-num { font-size: 0.6875rem; letter-spacing: 0.08em; color: var(--dim); font-variant-numeric: tabular-nums; transition: color 0.3s var(--ease); }
+.setv-thumb .photo { height: 4.5rem; width: auto; background-size: cover; opacity: 0.4; transition: opacity 0.3s var(--ease); }
+.setv-thumb[aria-current] .photo { opacity: 1; }
+.setv-thumb[aria-current] .setv-num { color: var(--ink); }
+@media (hover: hover) { .setv-thumb:hover .photo { opacity: 1; } }
 /* ---------- design section: grid of pieces at bottom of home page ---------- */
 .design-section {
   padding: clamp(3rem, 10vh, 6.5rem) var(--gutter) 0;
@@ -529,13 +482,6 @@ html:has(.lightbox[open]) { overflow: hidden; }
 .footer-base { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 1rem; padding-top: 3rem; font-size: 0.75rem; color: var(--dim); }
 .footer-base a:hover { color: var(--ink); }
 
-/* ---------- set reveal: one-shot, when a set is a third on screen (components/Reveal.tsx) ---------- */
-@media (scripting: enabled) {
-  /* The only scroll animation: the photos behind ease a little way out from under the cover and stay. */
-  .set-block:not(.is-in) .stack-peek { translate: -50% -50%; rotate: 0deg; }
-  .set-block.is-in .stack-peek { transition-delay: calc(var(--k) * 90ms); }
-}
-
 /* ---------- page entry ----------
    Each page fades in as it mounts. Nothing waits for it: page-to-page view transitions froze the
    old page on screen until the new page's photos had loaded (a "stuck" photo on slow phones). */
@@ -558,19 +504,20 @@ main { animation: page-in 0.35s var(--ease-soft) backwards; }
 
   :root { --drop: 7rem; } /* clears a two-line nav */
   .sets-title { margin-bottom: 0.5rem; }
-  .set-block { padding-block: 2.25rem; }
-  .set-link, .is-flip .set-link { grid-template-columns: 1fr; gap: 1.5rem; }
-  .is-flip .stack { order: 0; }
-  .stack { width: min(calc(46svh * var(--ar)), 84%); } /* room for the fanned prints either side */
-  .set-info { gap: 0.6rem; padding-bottom: 0; }
-  .set-name { font-size: 1.9rem; }
-  .set-info .cta { margin-top: 0.4rem; }
-  .set-intro { padding-bottom: 0.25rem; }
-  .set-intro h1 { margin-bottom: 0.6rem; }
-  .hgal { --gh: 52svh; --cap: 76vw; padding-bottom: 2.5rem; } /* leaves the neighbors room to show */
-  .hgal-track { padding-block: 1.25rem; }
-  .hgal-controls { margin-top: 0; }
-  .sets-next .set-block { padding-top: 1rem; }
+  /* Work grid: two sets per row, each photo with its number and name underneath. */
+  .tiles, .sets-next .tiles { --cols: 2; }
+  .tile-link { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+  .tile-text { padding-top: 0; gap: 0.45rem; }
+  .tile-name { font-size: 1.15rem; }
+  .tile-peek { display: none; } /* too little room beside the photos here */
+  /* Set page, stacked: name, photo, strip. */
+  .setv { --mh: 60svh; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .setv-head { gap: 1.25rem; }
+  .setv-count { margin-bottom: 0.5rem; }
+  .setv-name { font-size: clamp(2.75rem, 14vw, 4.5rem); }
+  .setv-details { margin-top: 0.75rem; }
+  .setv-main { justify-self: center; }
+  .setv-thumb .photo { height: 4rem; }
 
 
   .footer { grid-template-columns: 1fr; align-items: start; }
