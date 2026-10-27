@@ -156,8 +156,16 @@ export function Mosaic({ photos: initial, title, alt, label, labels }: {
       const onto = (q: ReturnType<typeof at>) => T(q.x - b.x, q.y - b.y, q.h / b.h) // the print laid over tile q
       const dx = innerWidth / 2 - b.x
       const dy = innerHeight / 2 - b.y
-      const sPrint = (innerHeight * 0.46) / b.h
-      const sCover = Math.max(innerWidth / bw, innerHeight / b.h)
+      // Dealt at the other prints' size (globals.css .print: 46% of the height and at most 80% of the
+      // width, 36% and 66% on phones), then grown to most of the screen without ever filling it:
+      // the largest size that fits whole, or 94% of the size that covers it if that's smaller. A
+      // phone's tall screen leaves a photo that fits whole small, so there it grows past the sides.
+      const phone = matchMedia(PHONE).matches
+      const [ph, pw] = phone ? [0.36, 0.66] : [0.46, 0.8]
+      const sPrint = Math.min((innerHeight * ph) / b.h, (innerWidth * pw) / bw)
+      const fit = Math.min(innerWidth / bw, innerHeight / b.h)
+      const fill = Math.max(innerWidth / bw, innerHeight / b.h)
+      const sCover = Math.max(sPrint, Math.min((phone ? 1.3 : 1) * fit, 0.94 * fill))
 
       const imgs = [...deal.current!.querySelectorAll('img')]
       await Promise.race([Promise.all(imgs.map((i) => i.decode().catch(() => {}))), wait(1500)])
@@ -167,18 +175,23 @@ export function Mosaic({ photos: initial, title, alt, label, labels }: {
       const mid = (prints.length - 1) / 2 || 1
       for (const [i, el] of prints.entries()) {
         if (cancelled) return
+        deal.current!.style.setProperty('--top', `${i}`) // each new print on top dims the ones under it a step more
         el.classList.add('is-in')
-        await wait(55 + 120 * ((i - mid) / mid) ** 2) // accelerate, then brake: a motor drive
+        await wait(38 + 86 * ((i - mid) / mid) ** 2 + 48 * Math.max(0, (i - mid) / mid) ** 3) // accelerate, then brake a touch harder: a motor drive winding down
       }
+      deal.current!.style.setProperty('--top', `${prints.length}`) // the hero dims them once more
       img.animate([{ opacity: 0, transform: T(dx, dy, sPrint * 1.15) }, { opacity: 1, transform: T(dx, dy, sPrint) }],
-        { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' })
-      await wait(520)
+        { duration: 256, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' })
+      await wait(380)
       if (cancelled) return
 
+      const zoom = img.animate([{ transform: T(dx, dy, sPrint) }, { transform: T(dx, dy, sCover) }],
+        { duration: 694, easing: 'cubic-bezier(.76,0,.24,1)', fill: 'forwards' })
+      await wait(250) // the other prints fade partway into the zoom, gone before the hero peaks
+      if (cancelled) return
       deal.current!.classList.add('is-landing')
-      await img.animate([{ transform: T(dx, dy, sPrint) }, { transform: T(dx, dy, sCover) }],
-        { duration: 950, easing: 'cubic-bezier(.76,0,.24,1)', fill: 'forwards' }).finished
-      await wait(350)
+      await zoom.finished
+      await wait(219)
       if (cancelled) return
 
       // Aim the landing at where the tile is now, not where it was when the intro began: anything
@@ -190,10 +203,10 @@ export function Mosaic({ photos: initial, title, alt, label, labels }: {
       // The print's shadow fades as it settles: its tile has none, and the swap would drop it at once.
       const shade = getComputedStyle(img).boxShadow
       const settle = img.animate([{ transform: T(dx, dy, sCover), boxShadow: shade }, { transform: land, boxShadow: shade.replace(/rgba?\([^)]*\)/, 'rgba(0, 0, 0, 0)') }],
-        { duration: 1150, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).finished
+        { duration: 855, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).finished
       // The curve has a long tail: by now the hero looks landed, so the rows start sliding in
       // around it while it finishes; the overlay goes once it's exactly in place.
-      await wait(420)
+      await wait(323)
       if (cancelled) return
       setPhase('done')
       await settle
@@ -201,10 +214,12 @@ export function Mosaic({ photos: initial, title, alt, label, labels }: {
       // shifted the layout), glide onto it rather than letting the swap snap.
       const end = at(seen())
       if (Math.abs(end.x - now.x) + Math.abs(end.y - now.y) + Math.abs(end.h - now.h) > 1)
-        await img.animate([{ transform: land }, { transform: onto(end) }], { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).finished
-      // Cross-fade into the tile (already showing underneath) rather than swapping in one frame, so
-      // any difference between the two (resolution, a pixel of position) melts instead of snapping.
-      await img.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' }).finished
+        await img.animate([{ transform: land }, { transform: onto(end) }], { duration: 209, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).finished
+      // Cross-fade into the tile (shown underneath only now: on a phone the hero rises from below, so
+      // a tile shown any sooner peeks out above it) rather than swapping in one frame, so any
+      // difference between the two (resolution, a pixel of position) melts instead of snapping.
+      deal.current!.classList.add('is-landed')
+      await img.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 266, easing: 'ease-out', fill: 'forwards' }).finished
       setDealing(false)
     }
     run().catch(() => {}) // animations reject if the intro is skipped mid-flight
@@ -303,9 +318,8 @@ export function Mosaic({ photos: initial, title, alt, label, labels }: {
       {dealing && (
         <div ref={deal} className="deal" aria-hidden>
           {dealt.map((p, i) => (
-            <img key={p.id} className="print" src={`/photos/${p.id}/${p.widths[0]}.webp`} alt="" style={{ ...scatter(i), '--ar': p.w / p.h } as React.CSSProperties} />
+            <img key={p.id} className="print" src={`/photos/${p.id}/${p.widths[0]}.webp`} alt="" style={{ ...scatter(i), '--ar': p.w / p.h, '--i': i } as React.CSSProperties} />
           ))}
-          <div className="deal-flash" />
           <img
             ref={hero}
             className="print print-hero"
