@@ -234,7 +234,7 @@ body::after {
    name never reads as belonging to the photo after it. */
 .sets, .sets-next { container-type: inline-size; } /* lets .tiles size its gaps by its photos */
 .sets { padding: var(--drop) var(--gutter) 0; }
-.sets-title { margin-bottom: clamp(1rem, 4vh, 3rem); }
+.sets-title { margin-bottom: clamp(1.5rem, 5vh, 3.5rem); }
 .tiles {
   display: grid;
   grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
@@ -328,7 +328,6 @@ body::after {
 /* Back link at the top, the name at the bottom, level with the photo's lower edge. */
 .setv-head { display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; }
 .setv-head .back { align-self: flex-start; }
-.setv-count { margin-bottom: 0.9rem; font-size: 0.8125rem; letter-spacing: 0.1em; color: var(--dim); font-variant-numeric: tabular-nums; }
 .setv-name { font-size: clamp(3rem, 6.5vw, 7.5rem); }
 .setv-details { margin-top: 1.1rem; font-size: 0.8125rem; color: var(--dim); white-space: pre-wrap; }
 .setv-main {
@@ -503,17 +502,17 @@ main { animation: page-in 0.35s var(--ease-soft) backwards; }
   .crate-controls { grid-auto-flow: column; justify-content: space-between; align-items: center; }
 
   :root { --drop: 7rem; } /* clears a two-line nav */
-  .sets-title { margin-bottom: 0.5rem; }
+  .sets-title { margin-bottom: 1.75rem; }
   /* Work grid: two sets per row, each photo with its number and name underneath. */
-  .tiles, .sets-next .tiles { --cols: 2; }
-  .tile-link { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
-  .tile-text { padding-top: 0; gap: 0.45rem; }
-  .tile-name { font-size: 1.15rem; }
+  .tiles, .sets-next .tiles { --cols: 2; row-gap: 2.25rem; }
+  .tile-link { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+  .tile-text { padding-top: 0; gap: 0.5rem; }
+  .tile-name { font-size: 1.4rem; }
+  .tile-label { font-size: 0.5625rem; }
   .tile-peek { display: none; } /* too little room beside the photos here */
   /* Set page, stacked: name, photo, strip. */
   .setv { --mh: 60svh; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
   .setv-head { gap: 1.25rem; }
-  .setv-count { margin-bottom: 0.5rem; }
   .setv-name { font-size: clamp(2.75rem, 14vw, 4.5rem); }
   .setv-details { margin-top: 0.75rem; }
   .setv-main { justify-self: center; }

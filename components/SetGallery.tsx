@@ -56,7 +56,6 @@ export function SetGallery({ photos, alt, title, details, back, labels }: {
       <div className="setv-head">
         <Link href={back.href} className="back">← {back.label}</Link>
         <div>
-          <p className="setv-count" aria-live="polite">{nn(active + 1)}/{nn(photos.length)}</p>
           <h1 className="setv-name display-xl">{title}</h1>
           {details.length > 0 && <p className="setv-details">{details.join('   ')}</p>}
         </div>
