@@ -25,6 +25,7 @@ export function SetGallery({ photos, alt, title, details, back, labels }: {
   const main = useRef<HTMLElement>(null)
   const strip = useRef<HTMLOListElement>(null)
   const down = useRef<number | null>(null)
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null)
   const go = (i: number) => setActive(Math.max(0, Math.min(photos.length - 1, i)))
 
   useEffect(() => setGel(photos[active].gel), [photos, active])
@@ -83,7 +84,28 @@ export function SetGallery({ photos, alt, title, details, back, labels }: {
       </figure>
       <WarmUp photos={photos.slice(active + 1, active + 3)} sizes={GALLERY_SIZES} />
 
-      <ol ref={strip} className="setv-strip" aria-label={title}>
+      {/* With a mouse, holding either button and moving drags the strip sideways (touch and
+          trackpads scroll it natively). The pointer is captured only once it has moved, so a plain
+          click still lands on its thumbnail, and a drag's release clicks nothing. */}
+      <ol
+        ref={strip}
+        className="setv-strip"
+        aria-label={title}
+        onPointerDown={(e) => {
+          if (e.pointerType === 'mouse' && (e.button === 0 || e.button === 2)) drag.current = { x: e.clientX, left: e.currentTarget.scrollLeft, moved: false }
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current
+          if (!d) return
+          const dx = e.clientX - d.x
+          if (!d.moved && Math.abs(dx) < 5) return
+          if (!d.moved) { d.moved = true; e.currentTarget.setPointerCapture(e.pointerId) }
+          e.currentTarget.scrollLeft = d.left - dx
+        }}
+        onPointerUp={() => { drag.current = null }}
+        onPointerCancel={() => { drag.current = null }}
+        onContextMenu={(e) => e.preventDefault()} // the right button drags here (macOS opens the menu on press)
+      >
         {photos.map((q, i) => (
           <li key={q.id}>
             <button type="button" className="setv-thumb" aria-current={i === active || undefined} aria-label={`${i + 1} / ${photos.length}`} onClick={() => go(i)}>
