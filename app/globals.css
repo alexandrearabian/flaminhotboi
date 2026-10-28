@@ -507,8 +507,10 @@ main { animation: page-in 0.35s var(--ease-soft) backwards; }
   .tile-peek { display: none; } /* too little room beside the photos here */
   /* Set page, stacked: name, photo, strip. */
   .setv { --mh: 60svh; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
-  .setv-head { gap: 1.25rem; }
-  .setv-name { font-size: clamp(2.75rem, 14vw, 4.5rem); }
+  /* The name sits exactly where Work's title does (same size, same height); the back link goes in
+     the space above it. */
+  .setv-head { position: relative; gap: 1.25rem; }
+  .setv-head .back { position: absolute; bottom: calc(100% + 1rem); }
   .setv-details { margin-top: 0.75rem; }
   .setv-main { justify-self: center; }
   .setv-thumb .photo { height: 4rem; }
