@@ -312,7 +312,7 @@ async function main() {
   for (const p of [...featured, ...design, ...(about ? [about] : []), ...sets.flatMap((s) => s.photos)])
     await cp(join(CACHE, p.id), join(OUT, p.id), { recursive: true }) // with meta.json, for reusePublished
   await mkdir('data', { recursive: true })
-  await writeFile('data/sets.json', JSON.stringify({ fingerprint: published, featured, design, about, sets }, null, 1))
+  await writeFile('data/sets.json', JSON.stringify({ fingerprint: 'first-build', featured, design, about, sets }, null, 1))
   console.log(`✓ ${sets.length} sets synced`)
 }
 
