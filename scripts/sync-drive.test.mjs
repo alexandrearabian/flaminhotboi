@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import sharp from 'sharp'
 import { fingerprint } from '../lib/drive.mjs'
@@ -49,4 +50,11 @@ test('the fingerprint changes with the photos, not with listing order', () => {
     drive([photo('a'), photo('b', 'z')]), // renamed
     drive([photo('a'), photo('b')], '02 Trio'), // folder renumbered
   ]) assert.notEqual(fingerprint(changed), base)
+})
+
+// The trigger is what keeps the check off the public internet; without it the route is open to anyone.
+test('the Drive check stays private', () => {
+  const { functions, schedules } = JSON.parse(readFileSync('vercel.json', 'utf8'))
+  assert.deepEqual(functions['app/api/check-drive/route.ts'].experimentalTriggers, [{ type: 'schedule/v1beta' }])
+  assert.equal(schedules['check-drive'].path, undefined)
 })
