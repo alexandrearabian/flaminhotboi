@@ -25,8 +25,9 @@ const security = [
 
 const config: NextConfig = {
   poweredByHeader: false,
-  // Photos are resized at build time. This also turns off /_next/image, which anyone could otherwise call.
-  images: { unoptimized: true },
+  // Photos are resized at build time, so /_next/image is unused, and left open anyone could run up its
+  // quota. `unoptimized` turns it off in Next; Vercel runs its own copy, which needs the empty allowlist.
+  images: { unoptimized: true, localPatterns: [] },
   headers: async () => [
     // Not in dev, where React needs eval and analytics loads from another host.
     ...(process.env.NODE_ENV === 'production' ? [{ source: '/:path*', headers: security }] : []),
