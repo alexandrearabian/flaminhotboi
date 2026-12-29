@@ -194,7 +194,12 @@ async function reusePublished(id, dir) {
     return Buffer.from(await res.arrayBuffer())
   }
   try {
-    const metaFile = await get('meta.json')
+    // TEMPORARY: the live site predates meta.json; data/seed.json stands in for the first build.
+    const seed = existsSync('data/seed.json') ? JSON.parse(readFileSync('data/seed.json', 'utf8')) : {}
+    const metaFile = await get('meta.json').catch((e) => {
+      if (!seed[id]) throw e
+      return JSON.stringify(seed[id])
+    })
     const meta = JSON.parse(metaFile)
     const names = meta.widths.flatMap((w) => [`${w}.avif`, `${w}.webp`])
     const copies = await Promise.all(names.map(get))
