@@ -14,7 +14,7 @@ const CACHE = '.next/cache/drive' // Vercel keeps .next/cache between builds
 const OUT = 'public/photos'
 const IMAGE_EXT = /\.(jpe?g|png|tiff?|webp)$/i
 const FEATURED = /^mosaico principal$/i // this folder feeds the home page's opening reel, not a set
-const DESIGN = /^music design$/i // design work: its own page, not a concert
+const DESIGN = /^(music )?design$/i // design work: its own page, not a concert
 const ABOUT = /^(sobre m[ií]|about( me)?)$/i // the portrait on the about page: the newest photo in it
 const FEATURED_COUNT = 48 // first N photos by filename; the home table grows a row per 6 (3 on phones)
 
