@@ -194,12 +194,7 @@ async function reusePublished(id, dir) {
     return Buffer.from(await res.arrayBuffer())
   }
   try {
-    // TEMPORARY: the live site predates meta.json; data/seed.json stands in for the first build.
-    const seed = existsSync('data/seed.json') ? JSON.parse(readFileSync('data/seed.json', 'utf8')) : {}
-    const metaFile = await get('meta.json').catch((e) => {
-      if (!seed[id]) throw e
-      return JSON.stringify(seed[id])
-    })
+    const metaFile = await get('meta.json')
     const meta = JSON.parse(metaFile)
     const names = meta.widths.flatMap((w) => [`${w}.avif`, `${w}.webp`])
     const copies = await Promise.all(names.map(get))
@@ -312,7 +307,7 @@ async function main() {
   for (const p of [...featured, ...design, ...(about ? [about] : []), ...sets.flatMap((s) => s.photos)])
     await cp(join(CACHE, p.id), join(OUT, p.id), { recursive: true }) // with meta.json, for reusePublished
   await mkdir('data', { recursive: true })
-  await writeFile('data/sets.json', JSON.stringify({ fingerprint: 'first-build', featured, design, about, sets }, null, 1))
+  await writeFile('data/sets.json', JSON.stringify({ fingerprint: published, featured, design, about, sets }, null, 1))
   console.log(`✓ ${sets.length} sets synced`)
 }
 
