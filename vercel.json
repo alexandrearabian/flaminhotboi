@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/check-drive/route.ts": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "check-drive": {
+      "schedule": "*/15 * * * *",
+      "function": "api/check-drive"
+    }
+  }
+}

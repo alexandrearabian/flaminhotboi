@@ -1,12 +1,13 @@
 // Pulls one-folder-per-concert photos from Google Drive (or ./fixtures locally),
 // makes web-sized AVIF/WebP copies, and writes data/sets.json.
 // Originals never leave the build machine; only the resized copies are published.
-import { createHash, createSign } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import sharp from 'sharp'
+import { fingerprint, listFolders, openDrive } from '../lib/drive.mjs'
 
 const WIDTHS = [800, 1600, 2400]
 const CACHE = '.next/cache/drive' // Vercel keeps .next/cache between builds
@@ -109,44 +110,7 @@ function loadLocalEnv() {
 }
 
 async function driveSource(sa, rootId) {
-  const now = Math.floor(Date.now() / 1000)
-  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
-  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
-    iss: sa.client_email,
-    scope: 'https://www.googleapis.com/auth/drive.readonly',
-    aud: 'https://oauth2.googleapis.com/token',
-    iat: now,
-    exp: now + 3600,
-  })}`
-  const jwt = `${unsigned}.${createSign('RSA-SHA256').update(unsigned).sign(sa.private_key, 'base64url')}`
-  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt }),
-  })
-  if (!tokenRes.ok) throw new Error(`Google auth failed: ${tokenRes.status} ${await tokenRes.text()}`)
-  const { access_token } = await tokenRes.json()
-  const headers = { Authorization: `Bearer ${access_token}` }
-
-  async function list(q) {
-    const files = []
-    let pageToken = ''
-    do {
-      const params = new URLSearchParams({
-        q: `${q} and trashed=false`,
-        fields: 'nextPageToken,files(id,name,mimeType,md5Checksum,createdTime)',
-        pageSize: '1000',
-        supportsAllDrives: 'true',
-        includeItemsFromAllDrives: 'true',
-        ...(pageToken && { pageToken }),
-      })
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`, { headers })
-      if (!res.ok) throw new Error(`Drive list failed: ${res.status} ${await res.text()}`)
-      const json = await res.json()
-      files.push(...json.files)
-      pageToken = json.nextPageToken
-    } while (pageToken)
-    return files
-  }
+  const { headers, list } = await openDrive(sa)
 
   // `npm run sync -- --tree`: print the folder structure (names and counts only) and stop.
   if (process.argv.includes('--tree')) {
@@ -167,24 +131,33 @@ async function driveSource(sa, rootId) {
     process.exit(0)
   }
 
-  const folders = await list(`'${rootId}' in parents and mimeType='application/vnd.google-apps.folder'`)
-  if (!folders.length) console.warn('! Root folder is empty or not shared with the service account.')
-  return Promise.all(
-    folders.map(async (f) => ({
+  const folders = await listFolders(list, rootId)
+  return {
+    fingerprint: fingerprint(folders),
+    folders: folders.map((f) => ({
       name: f.name,
       created: f.createdTime,
-      files: (await list(`'${f.id}' in parents and mimeType contains 'image/'`)).map((file) => ({
+      files: f.files.map((file) => ({
         key: `${file.id}-${file.md5Checksum}`,
         name: file.name,
         created: file.createdTime,
-        read: async () => {
-          const res = await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`, { headers })
-          if (!res.ok) throw new Error(`download ${res.status}`)
-          return Buffer.from(await res.arrayBuffer())
-        },
+        read: () => download(file.id, headers),
       })),
     })),
-  )
+  }
+}
+
+// A passing Drive outage fails the build (the live site stays, the next check retries) instead of
+// publishing without the photo, which the fingerprint would then count as published.
+async function download(id, headers) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, { headers })
+      .then(async (r) => (r.ok ? Buffer.from(await r.arrayBuffer()) : r.status), (e) => e.message)
+    if (Buffer.isBuffer(res)) return res
+    const temporary = typeof res === 'string' || res === 429 || res >= 500
+    if (!temporary || attempt === 3) throw Object.assign(new Error(`download ${res}`), { fatal: temporary })
+    await new Promise((r) => setTimeout(r, attempt * 2000))
+  }
 }
 
 async function localSource(dir) {
@@ -245,10 +218,11 @@ async function main() {
   const sa = loadServiceAccount()
   const rootId = process.env.DRIVE_ROOT_FOLDER_ID
   let folders
+  let published // fingerprint of the Drive listing this build shows; the change check compares against it
   // `--local` forces ./fixtures even when Drive credentials are set.
   if (sa && rootId && !process.argv.includes('--local')) {
     console.log('Syncing from Google Drive…')
-    folders = await driveSource(sa, rootId)
+    ;({ folders, fingerprint: published } = await driveSource(sa, rootId))
   } else if (process.env.VERCEL) {
     throw new Error('GOOGLE_SA_JSON and DRIVE_ROOT_FOLDER_ID must be set on Vercel.')
   } else {
@@ -258,7 +232,10 @@ async function main() {
 
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })
   const processAll = async (folder, files) =>
-    (await mapLimit(files, 4, (f) => processPhoto(f).catch((e) => console.warn(`! Skipping "${folder.name}/${f.name}": ${e.message}`)))).filter(Boolean)
+    (await mapLimit(files, 4, (f) => processPhoto(f).catch((e) => {
+      if (e.fatal) throw e
+      console.warn(`! Skipping "${folder.name}/${f.name}": ${e.message}`)
+    }))).filter(Boolean)
 
   const sets = []
   let featured = []
@@ -303,7 +280,7 @@ async function main() {
   for (const p of [...featured, ...design, ...(about ? [about] : []), ...sets.flatMap((s) => s.photos)])
     await cp(join(CACHE, p.id), join(OUT, p.id), { recursive: true, filter: (src) => !src.endsWith('meta.json') })
   await mkdir('data', { recursive: true })
-  await writeFile('data/sets.json', JSON.stringify({ featured, design, about, sets }, null, 1))
+  await writeFile('data/sets.json', JSON.stringify({ fingerprint: published, featured, design, about, sets }, null, 1))
   console.log(`✓ ${sets.length} sets synced`)
 }
 

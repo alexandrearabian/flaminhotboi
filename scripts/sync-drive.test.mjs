@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import sharp from 'sharp'
+import { fingerprint } from '../lib/drive.mjs'
 import { gelColor, parseFolderName, slugify, splitOrder } from './sync-drive.mjs'
 
 test('parses folder names', () => {
@@ -34,4 +35,18 @@ test('gel color follows the stage light', async () => {
   assert.equal(hue(gelColor(await raw(`${dir}/00_cover.png`))), 'blue')
   assert.equal(hue(gelColor(await raw(`fixtures/2026-02-07 — Lena Ortiz Trio — Bogui Jazz, Madrid/01.png`))), 'red')
   assert.equal(gelColor(Buffer.alloc(48 * 48 * 3, 10)), '#5c5650') // pure grey: neutral fallback
+})
+
+test('the fingerprint changes with the photos, not with listing order', () => {
+  const photo = (id, name = id, md5Checksum = id) => ({ id, name, md5Checksum })
+  const drive = (files, name = '01 Trio') => [{ id: 'x', name, files }, { id: 'y', name: 'Jazz', files: [] }]
+  const base = fingerprint(drive([photo('a'), photo('b')]))
+  assert.equal(fingerprint(drive([photo('b'), photo('a')]).reverse()), base)
+  for (const changed of [
+    drive([photo('a')]), // removed
+    drive([photo('a'), photo('b'), photo('c')]), // added
+    drive([photo('a'), photo('b', 'b', 'new')]), // replaced
+    drive([photo('a'), photo('b', 'z')]), // renamed
+    drive([photo('a'), photo('b')], '02 Trio'), // folder renumbered
+  ]) assert.notEqual(fingerprint(changed), base)
 })
