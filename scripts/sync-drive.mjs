@@ -182,11 +182,38 @@ async function localSource(dir) {
 
 // ---------- processing ----------
 
+// Vercel drops its build cache after about a month, and redoing every photo there can outlast the
+// 45-minute build limit. So on a cache miss, take the finished copies back from the live site.
+// ponytail: copies are reused as is; to change sizes or quality, also change how `id` is made.
+async function reusePublished(id, dir) {
+  const site = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  if (!site) return null
+  const get = async (name) => {
+    const res = await fetch(`https://${site}/photos/${id}/${name}`)
+    if (!res.ok) throw new Error(`${name} ${res.status}`)
+    return Buffer.from(await res.arrayBuffer())
+  }
+  try {
+    const metaFile = await get('meta.json')
+    const meta = JSON.parse(metaFile)
+    const names = meta.widths.flatMap((w) => [`${w}.avif`, `${w}.webp`])
+    const copies = await Promise.all(names.map(get))
+    await mkdir(dir, { recursive: true })
+    await Promise.all(names.map((name, i) => writeFile(join(dir, name), copies[i])))
+    await writeFile(join(dir, 'meta.json'), metaFile) // last: its presence marks the photo as done
+    return meta
+  } catch {
+    return null // not published yet: make it from the original
+  }
+}
+
 async function processPhoto(file) {
   const id = createHash('sha1').update(file.key).digest('hex').slice(0, 12)
   const dir = join(CACHE, id)
   const metaPath = join(dir, 'meta.json')
   if (existsSync(metaPath)) return JSON.parse(await readFile(metaPath, 'utf8'))
+  const published = await reusePublished(id, dir)
+  if (published) return published
 
   const input = sharp(await file.read()).rotate() // apply EXIF orientation, then all metadata is dropped
   const { width, height } = await input.clone().toBuffer({ resolveWithObject: true }).then((r) => r.info)
@@ -278,7 +305,7 @@ async function main() {
   // ponytail: cache dir is never pruned; clear .next/cache/drive if it ever gets big.
   await rm(OUT, { recursive: true, force: true })
   for (const p of [...featured, ...design, ...(about ? [about] : []), ...sets.flatMap((s) => s.photos)])
-    await cp(join(CACHE, p.id), join(OUT, p.id), { recursive: true, filter: (src) => !src.endsWith('meta.json') })
+    await cp(join(CACHE, p.id), join(OUT, p.id), { recursive: true }) // with meta.json, for reusePublished
   await mkdir('data', { recursive: true })
   await writeFile('data/sets.json', JSON.stringify({ fingerprint: published, featured, design, about, sets }, null, 1))
   console.log(`✓ ${sets.length} sets synced`)
